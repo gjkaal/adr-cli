@@ -119,3 +119,18 @@ minimum-bar fix regardless of which other option is chosen: without it, there is
 detect this failure mode short of manually checking output content against what you expected, as
 happened here. The ADR in `pipeline-templates` was created by writing the file directly instead,
 bypassing the MCP tool entirely for this session.
+
+## Update, 2026-09-15 — `adr_set_context` confirmed working
+
+Hit the same startup symptom a third time (`adr_get_context` on a fresh session against
+`C:\git\mediachoice\pipeline-templates` resolved to `project="ADR Documentation"`, built-in
+defaults — no config found, not even a wrong-but-real one this time). Calling
+`adr_set_context(workingDirectory: "C:\git\mediachoice\pipeline-templates")` explicitly resolved
+correctly on the first attempt (`project="pipeline-templates"`, the real
+`adr.config.json` path) and the response carried the documented context stamp. This is the
+decision this ADR already specifies (option 2 + 3) working as designed — the fix was never
+"automatic," it's the caller's job to pin context once per session before other tools, same as
+this ADR's Consequences section already says. Given a fresh session's default-resolved context
+can't be trusted in this workspace, the practical rule is: call `adr_set_context` unconditionally
+at the start of any session that will touch ADRs here, rather than probing with a read-only call
+first and falling back to hand-editing only on failure.
