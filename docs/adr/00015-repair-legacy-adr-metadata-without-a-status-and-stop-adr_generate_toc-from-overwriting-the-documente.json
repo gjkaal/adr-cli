@@ -1,0 +1,21 @@
+{
+  "Status": "Proposed",
+  "Logs": [
+    {
+      "DateTime": "2026-10-08T12:18:49.6042533Z",
+      "Status": "Proposed",
+      "Justification": "Bug report with proposed fix, reproduced 2026-10-08 in pipeline-templates (#4429 work)."
+    }
+  ],
+  "TemplateType": "Ad",
+  "Context": "Bug, reproduced 2026-10-08 in C:\\git\\mediachoice\\pipeline-templates: regenerating the TOC (adr_generate_toc, and again implicitly through adr_update_status) unexpectedly flipped seven existing ADRs (00001-00007 and 00011) from \u0022Proposed\u0022 to \u0022New\u0022 in docs/adr-toc.md, while their markdown says __Accepted__ (00001-00007) or __New__ (00011).\n\nCause, verified in source:\n1. Legacy metadata. Before ADR 00014, AdrStatus.New was the enum\u0027s zero value and the .json serializer uses JsonIgnoreCondition.WhenWritingDefault, so a record written while its status was New lost its Status property. ADR 00014 reserved None = 0 for new writes, but did not repair .json files written before that. In pipeline-templates, 00001-00007 and 00011 have no Status property at all; 00009 and 00010 (written later) do, and kept \u0022Proposed\u0022.\n2. The TOC trusts only the .json. AdrInit.GenerateTocAsync reads each record through ReadMetadataAsync and prints record.Status. A .json without Status deserializes to AdrRecord\u0027s C# default, AdrStatus.New (AdrRecord.cs line 28). The markdown \u0027## Status\u0027 section, the status a reader actually sees, is never consulted, and nothing reports the disagreement.\n3. The TOC is rewritten wholesale. Every regeneration, including the automatic one in adr_update_status, rewrites every row, so a call about one ADR silently changes the status shown for unrelated ADRs. The caller only notices by reading the diff.\n4. A record with markdown but no .json (pipeline-templates 00008) is skipped without any message (record == null -\u003E continue), so it is missing from the TOC entirely.\n\nWorkaround used: restore adr-toc.md from git and add the new row by hand, against the file\u0027s own \u0022auto generated\u0022 header.",
+  "References": {
+    "14": "Extends"
+  },
+  "RelatedTasks": {},
+  "SyncLinks": [],
+  "DateTime": "2026-10-08T00:00:00+02:00",
+  "FileName": "00015-repair-legacy-adr-metadata-without-a-status-and-stop-adr_generate_toc-from-overwriting-the-documente",
+  "RecordId": 15,
+  "Title": "Repair legacy ADR metadata without a Status and stop adr_generate_toc from overwriting the documented status"
+}

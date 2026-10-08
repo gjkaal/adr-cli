@@ -134,3 +134,15 @@ this ADR's Consequences section already says. Given a fresh session's default-re
 can't be trusted in this workspace, the practical rule is: call `adr_set_context` unconditionally
 at the start of any session that will touch ADRs here, rather than probing with a read-only call
 first and falling back to hand-editing only on failure.
+
+## Update, 2026-10-08 - re-pinning carries the previous project name over
+
+A new failure mode, not a repeat of the ones above. In one session, `adr_set_context` was called
+first for `C:\git\mediachoice\pipeline-templates` (resolved correctly, `project="pipeline-templates"`)
+and later for `C:\git\adr-cli`. The second call resolved the right file
+(`config=C:\git\adr-cli\adr.config.json`) but still reported `project="pipeline-templates"`.
+adr-cli's own config has `"ProjectName": ""`, so the empty value apparently does not replace the
+name from the previous context. The visible damage: `adr_update_status` regenerated adr-cli's
+`docs/adr-toc.md` with the heading `# pipeline-templates` instead of `# ADR Documentation`. Fixed by
+hand in that file. Expected behaviour: a re-pin takes every setting from the newly resolved config,
+falling back to the built-in default name, never to the previous context's values.
