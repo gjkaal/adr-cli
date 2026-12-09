@@ -181,6 +181,8 @@ namespace Adr.Cli
         /// </returns>
         public Task<int> WriteRecordAsync(AdrRecord record)
         {
+            // One line-ending style in the metadata, whatever platform or tool supplied the text.
+            record.Context = record.Context.ReplaceLineEndings("\n");
             return WriteRecordAsync(
                 record,
                 AdrRecordExtensions.Validate,

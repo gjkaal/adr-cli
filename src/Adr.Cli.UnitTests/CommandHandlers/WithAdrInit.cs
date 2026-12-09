@@ -319,4 +319,47 @@ public sealed class WithAdrInit
         Assert.True(result.Success, result.Message);
         Assert.Contains("Warning: the tasks folder equals the ADR folder", result.Message);
     }
+
+    private const string LongContext = "First paragraph.\n\n- bullet one\n- bullet two\n\nLast paragraph.";
+
+    [Fact]
+    public async Task Sync_AfterAHandEditOfAMultiParagraphContext_KeepsTheWholeContext()
+    {
+        var (sut, repository, fileSystem, settings) = CreateRealInit();
+        await repository.WriteRecordAsync(new AdrRecord { Title = "Record with a long context", Status = AdrStatus.Proposed, Context = LongContext, TemplateType = TemplateType.Ad });
+        var mdFile = FileFor(settings, 1, "md");
+        fileSystem.File.WriteAllText(mdFile, fileSystem.File.ReadAllText(mdFile).Replace("Last paragraph.", "Last paragraph, edited."));
+
+        var result = await sut.SyncMetadataAsync(1, 1);
+
+        Assert.True(result.Success);
+        Assert.DoesNotContain("Warning", result.Message);
+        var stored = await repository.ReadMetadataAsync(1);
+        Assert.Equal(LongContext.Replace("Last paragraph.", "Last paragraph, edited."), stored!.Context);
+    }
+
+    [Fact]
+    public async Task Sync_WhenTheContextShrinksByMoreThanHalf_SavesItButWarns()
+    {
+        var (sut, repository, fileSystem, settings) = CreateRealInit();
+        await repository.WriteRecordAsync(new AdrRecord { Title = "Record that loses its context", Status = AdrStatus.Proposed, Context = new string('c', 400), TemplateType = TemplateType.Ad });
+        var mdFile = FileFor(settings, 1, "md");
+        fileSystem.File.WriteAllText(mdFile, fileSystem.File.ReadAllText(mdFile).Replace(new string('c', 400), "short"));
+
+        var result = await sut.SyncMetadataAsync(1, 1);
+
+        Assert.True(result.Success);
+        Assert.Contains("Warning: Context shrank from 400 to 5 characters", result.Message);
+        Assert.Equal("short", (await repository.ReadMetadataAsync(1))!.Context);
+    }
+
+    [Fact]
+    public async Task WriteRecord_NormalizesTheContextLineEndingsToLf()
+    {
+        var (_, repository, _, _) = CreateRealInit();
+
+        await repository.WriteRecordAsync(new AdrRecord { Title = "Record with windows line endings", Status = AdrStatus.Proposed, Context = "one\r\ntwo\r\n\r\nthree", TemplateType = TemplateType.Ad });
+
+        Assert.Equal("one\ntwo\n\nthree", (await repository.ReadMetadataAsync(1))!.Context);
+    }
 }

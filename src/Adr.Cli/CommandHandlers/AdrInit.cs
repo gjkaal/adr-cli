@@ -236,9 +236,15 @@ public class AdrInit : IAdrInit
 
     private async Task<Response> UpdateFromMarkdown(IFileInfo docInfo, int recordId, AdrRecord record, string[] markdown)
     {
+        var oldContextLength = record.Context.Length;
         record.UpdateFromMarkdown(recordId, markdown, out var modified);
         if (modified)
         {
+            // A Context that suddenly loses more than half of its text points at a parser or
+            // markdown problem, not an edit: still saved, but flagged so the caller sees it.
+            var shrinkWarning = record.Context.Length * 2 < oldContextLength
+                ? $" Warning: Context shrank from {oldContextLength} to {record.Context.Length} characters; check the markdown of {docInfo.Name}."
+                : string.Empty;
             var bytesWritten = await adrRecordRepository.UpdateMetadataAsync(recordId, record);
             if (bytesWritten <= 0)
             {
@@ -246,7 +252,7 @@ public class AdrInit : IAdrInit
             }
             else
             {
-                return Response.Ok($"Metadatafile {docInfo.Name} is modified.");
+                return Response.Ok($"Metadatafile {docInfo.Name} is modified.{shrinkWarning}");
             }
         }
         else

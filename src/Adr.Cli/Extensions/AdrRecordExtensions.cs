@@ -418,20 +418,21 @@ public static class AdrRecordExtensions
             record.Status = adrStatus;
         }
 
-        if (lines.TryFindMdElement("Context", out var context))
+        if (lines.TryFindMdElement("Context", out var context, trimLines: false))
         {
-            var sb = new StringBuilder();
-            foreach (var s in context)
+            // The whole section up to the next '## ' header, like Decision and Consequences. Inner line
+            // breaks, blank lines and indentation are kept; the line ending is always "\n" so the
+            // metadata is identical on every platform - see RFC 00017.
+            var contextLines = context.Select(s => s.TrimEnd()).ToList();
+            while (contextLines.Count > 0 && contextLines[0].Length == 0)
             {
-                if (string.IsNullOrEmpty(s))
-                {
-                    break;
-                }
-
-                sb.Append(s.Trim());
-                sb.Append(' ');
+                contextLines.RemoveAt(0);
             }
-            var metaContext = sb.ToString().Trim();
+            while (contextLines.Count > 0 && contextLines[^1].Length == 0)
+            {
+                contextLines.RemoveAt(contextLines.Count - 1);
+            }
+            var metaContext = string.Join("\n", contextLines);
             if (record.Context != metaContext)
             {
                 metadataMmodified = true;
@@ -484,8 +485,22 @@ public static class AdrRecordExtensions
     {
         return $"{record.RecordId:D5} {record.DateTime:yyyy-MMM-dd} Status: {record.Status}" + Environment.NewLine
             + $"Title:   {record.Title}" + Environment.NewLine
-            + $"Context: {record.Context}" + Environment.NewLine
+            + $"Context: {CollapseForList(record.Context)}" + Environment.NewLine
             + "---";
+    }
+
+    private const int VerboseContextLength = 300;
+
+    /// <summary>
+    /// A multi-line Context on one line (line breaks become a space), cut at a fixed length, so a
+    /// verbose list keeps one entry per line - see RFC 00017.
+    /// </summary>
+    private static string CollapseForList(string text)
+    {
+        var collapsed = string.Join(' ', text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        return collapsed.Length <= VerboseContextLength
+            ? collapsed
+            : collapsed[..VerboseContextLength].TrimEnd() + "...";
     }
 
     /// <summary>
@@ -578,7 +593,7 @@ public static class AdrRecordExtensions
     /// </param>
     /// <returns>
     /// </returns>
-    private static bool TryFindMdElement(this string[] lines, string header, out string[] element)
+    private static bool TryFindMdElement(this string[] lines, string header, out string[] element, bool trimLines = true)
     {
         try
         {
@@ -594,13 +609,14 @@ public static class AdrRecordExtensions
             n++;
             while (n < lines.Length - 1)
             {
-                var text = lines[++n].Trim();
+                var raw = lines[++n].TrimEnd('\r');
+                var text = raw.Trim();
                 if (text.StartsWith("## ", StringComparison.Ordinal))
                 {
                     break;
                 }
 
-                sb.Add(text);
+                sb.Add(trimLines ? text : raw);
             }
             element = sb.ToArray();
             return true;

@@ -45,4 +45,84 @@ public sealed class UsingAdrRecordExtensions
         Assert.Equal("SQLite should be used as the base line to enable integrations tests\r\n", adr.Decision);
         Assert.Equal("Describe consequences here\r\n", adr.Consequences);
     }
+
+    private const string MultiParagraphContext =
+        "Bug, reproduced in a repository.\n" +
+        "\n" +
+        "Causes:\n" +
+        "- first cause\n" +
+        "  - nested detail\n" +
+        "- second cause\n" +
+        "\n" +
+        "1. numbered one\n" +
+        "2. numbered two\n" +
+        "\n" +
+        "Workaround: none.";
+
+    private static string[] Markdown(string context, string lineEnding = "\n") =>
+        ("# 00007. Multi paragraph context\n\n2026-10-15\n\n## Status\n\n__Proposed__\n\n## Context\n\n"
+            + context
+            + "\n\n## Decision\n\nDecide this.\n\n## Consequences\n\nOne consequence.\n")
+        .Replace("\n", lineEnding)
+        .Split(lineEnding);
+
+    [Fact]
+    public void UpdateFromMarkdown_KeepsAMultiParagraphContextWithListsUnchanged()
+    {
+        var adr = new AdrRecord { RecordId = 7 };
+
+        adr.UpdateFromMarkdown(7, Markdown(MultiParagraphContext), out var modified);
+
+        Assert.True(modified);
+        Assert.Equal(MultiParagraphContext, adr.Context);
+    }
+
+    [Fact]
+    public void UpdateFromMarkdown_StopsTheContextAtTheNextHeader_AndLeavesDecisionAndConsequencesAlone()
+    {
+        var adr = new AdrRecord { RecordId = 7 };
+
+        adr.UpdateFromMarkdown(7, Markdown("Only a single line."), out _);
+
+        Assert.Equal("Only a single line.", adr.Context);
+        Assert.Equal("Decide this.", adr.Decision.Trim());
+        Assert.Equal("One consequence.", adr.Consequences.Trim());
+    }
+
+    [Fact]
+    public void UpdateFromMarkdown_GivesTheSameContextForCrLfAndLfMarkdown()
+    {
+        var lf = new AdrRecord { RecordId = 7 };
+        var crlf = new AdrRecord { RecordId = 7 };
+
+        lf.UpdateFromMarkdown(7, Markdown(MultiParagraphContext, "\n"), out _);
+        crlf.UpdateFromMarkdown(7, Markdown(MultiParagraphContext, "\r\n"), out _);
+
+        Assert.Equal(lf.Context, crlf.Context);
+        Assert.DoesNotContain("\r", crlf.Context);
+    }
+
+    [Fact]
+    public void UpdateFromMarkdown_IsNotModifiedWhenTheStoredContextAlreadyMatches()
+    {
+        var adr = new AdrRecord { RecordId = 7, Title = "Multi paragraph context", Status = AdrStatus.Proposed, Context = MultiParagraphContext };
+
+        adr.UpdateFromMarkdown(7, Markdown(MultiParagraphContext), out var modified);
+
+        Assert.False(modified);
+    }
+
+    [Fact]
+    public void VerboseString_PutsAMultiLineContextOnOneLine_AndTruncatesIt()
+    {
+        var adr = new AdrRecord { RecordId = 7, Context = MultiParagraphContext + "\n\n" + new string('x', 400) };
+
+        var text = adr.VerboseString();
+
+        var contextLine = text.Split(Environment.NewLine).Single(l => l.StartsWith("Context: "));
+        Assert.StartsWith("Context: Bug, reproduced in a repository. Causes: - first cause", contextLine);
+        Assert.EndsWith("...", contextLine);
+        Assert.True(contextLine.Length <= "Context: ".Length + 303);
+        Assert.Equal(4, text.Split(Environment.NewLine).Length);
+    }
 }
