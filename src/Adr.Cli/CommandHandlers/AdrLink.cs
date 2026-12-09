@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -118,9 +119,12 @@ public class AdrLink : IAdrLink
             // This is critical when metadata is reconstructed from markdown
             newMetadata.PrepareForStorage();
 
-            var linkText = $"{remark} [{targetId:D5}.{targetMeta.Title}](.\\{targetMeta.FileName}){Environment.NewLine}";
-
-            var newContent = sourceContent.AddTextAtMdElement("Status", linkText).ToArray();
+            // Link lines are rendered from References, so linking the same target twice gives one line.
+            var linkTargets = await adrRecordRepository.ResolveLinkTargetsAsync(newMetadata.References.Keys);
+            linkTargets[targetId] = new AdrLinkTarget(targetMeta.Title, targetMeta.FileName);
+            var newContent = sourceContent
+                .ApplyLinkLines(newMetadata.References, id => linkTargets.GetValueOrDefault(id))
+                .ToArray();
 
             var metadataUpdateCount = await adrRecordRepository.UpdateMetadataAsync(sourceId, newMetadata);
             if (metadataUpdateCount < 0)

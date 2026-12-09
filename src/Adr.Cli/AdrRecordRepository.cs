@@ -68,6 +68,9 @@ namespace Adr.Cli
                 var newRecord = (AdrRecord)record.Clone();
                 newRecord.RecordId = newId;
                 newRecord.Status = AdrStatus.New;
+                // The copy starts without the source's links: its Status section is rewritten below,
+                // so the metadata must not claim links the markdown no longer has (RFC 00018).
+                newRecord.References.Clear();
                 if (isRevision)
                 {
                     newRecord.SuperSedes = record;

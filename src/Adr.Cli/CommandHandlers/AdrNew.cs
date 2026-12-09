@@ -229,7 +229,12 @@ public class AdrNew : IAdrNew
             return Response.Fail($"Could not update metadata for ADR {recordId:D5}.");
         }
 
-        content = content.ReplaceMdContent("Status", [$"__{status}__"]).ToArray();
+        // Only the status token changes; link lines stay, and any that were lost are restored from References.
+        var linkTargets = await adrRecordRepository.ResolveLinkTargetsAsync(record.References.Keys);
+        content = content
+            .ReplaceStatusToken(status)
+            .ApplyLinkLines(record.References, id => linkTargets.GetValueOrDefault(id))
+            .ToArray();
         var contentWritten = await adrRecordRepository.UpdateContentAsync(record, content);
         if (contentWritten <= 0)
         {

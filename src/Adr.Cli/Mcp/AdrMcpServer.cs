@@ -144,7 +144,7 @@ public class AdrMcpServer : McpServer
                         ["title"] = new() { Type = "string", Description = "Title for the new ADR." },
                         ["context"] = new() { Type = "string", Description = "Optional user-authored Context for the ADR. If omitted and ai=true, the AI provider drafts one; otherwise the ADR is created with a generic placeholder Context." },
                         ["req"] = new() { Type = "boolean", Description = "Use the Architecture Significant Requirement (ASR) template instead of the standard ADR (decision) template.", Default = false },
-                        ["revisionFor"] = new() { Type = "integer", Description = "If set, the existing ADR ID that this new ADR supersedes. Adds a 'Supersedes' link from the new ADR to that one; the old ADR's own content is left unchanged." },
+                        ["revisionFor"] = new() { Type = "integer", Description = "If set, the existing ADR ID that this new ADR supersedes. Adds a 'Supersedes' link from the new ADR to that one; the old ADR's own content is left unchanged. The new ADR does not inherit the old one's other links." },
                         ["ai"] = new() { Type = "boolean", Description = "Draft the Context (if not supplied), Decision, and Consequences sections using the configured AI provider (see AI-Setup.md). If omitted, defaults to true when a provider is configured in adr.config.json and false otherwise - pass ai:false to opt out explicitly even when a provider is configured." }
                     },
                     Required = new[] { "title" }
@@ -216,7 +216,7 @@ public class AdrMcpServer : McpServer
             new McpTool
             {
                 Name = "adr_copy",
-                Description = "Duplicate an existing ADR's content into a new ADR record and open it for editing. Use this to start from an existing decision's text rather than a blank template (adr_new).",
+                Description = "Duplicate an existing ADR's content into a new ADR record and open it for editing. Use this to start from an existing decision's text rather than a blank template (adr_new). The copy starts with status New and without the source's link lines or References; link it with adr_link if it should relate to other ADRs.",
                 InputSchema = new McpInputSchema
                 {
                     Type = "object",
