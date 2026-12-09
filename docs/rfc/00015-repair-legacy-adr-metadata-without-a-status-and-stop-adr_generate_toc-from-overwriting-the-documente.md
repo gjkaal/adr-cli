@@ -6,7 +6,7 @@
 
 __Proposed__
 
-Extends [00014.Own an ADR's status transitions and keep markdown/metadata in agreement](.\00014-own-an-adr's-status-transitions-and-keep-markdown-metadata-in-agreement)
+Extends [00014.Own an ADR's status transitions and keep markdown/metadata in agreement](../adr/00014-own-an-adr's-status-transitions-and-keep-markdown-metadata-in-agreement.md)
 
 ## Context
 

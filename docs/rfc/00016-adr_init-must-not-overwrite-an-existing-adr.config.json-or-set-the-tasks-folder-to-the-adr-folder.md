@@ -25,10 +25,15 @@ Workaround used: git restore adr.config.json, then adr_set_context to reload it 
 ## Decision
 
 1. Fix the tasks folder resolution. AdrInit.cs line 84 uses projectRootPath as the first argument of GetPathWithDefault. Add unit tests: init without arguments keeps the Tasks value from an existing config; init with prjRoot uses that value; init without arguments and without a config uses DefaultTasksPath - in none of these cases does the tasks folder silently equal the ADR folder.
-2. Do not rewrite an existing adr.config.json. When a config exists, adr_init uses its folders and only creates the missing ADR 00001 (and templates). If explicit arguments (adrRoot, tmpRoot, prjRoot) conflict with the existing config, adr_init fails with a message naming each conflicting key and both values, instead of overwriting. The config is only written when none exists.
+2. Do not rewrite an existing adr.config.json. When a config exists, adr_init uses its folders and only creates the missing ADR 00001 (and templates). If explicit arguments (adrRoot, tmpRoot, prjRoot) conflict with the existing config, adr_init fails with a message naming each conflicting key and both values, instead of overwriting. The config is only written when none exists. A folder that holds only the Initialized.txt marker counts as having no ADR records. In CLI mode a conflict exits with a non-zero code; in MCP mode the tool result is an error.
 3. Write new configs in the documented shape. When Write() does create a config, use camelCase property names (matching the User manual examples) and omit empty strings in the ai section, so a freshly written config looks like the documented one.
 4. Report what init used. The result string names the config file and the ADR, template and tasks folders it resolved, and whether the config was created or left unchanged, so a caller sees folder changes in the tool result rather than only in git status.
 5. Align the documented default with the code: 'docs\tasks'. Update the MCP prjRoot description, the User manual and CLAUDE.md. Changing the code default to 'docs\planning' instead would silently move tasks for every existing repository whose config has no Tasks key.
+
+6. Fix this repository's own config. adr-cli's adr.config.json gets an explicit "Tasks": "docs\\planning" (where its task records live) and the stray empty docs\tasks folder is removed. Decision 5 stays as is for repositories without a Tasks key.
+7. Detect affected repositories. adr_set_context and adr_init warn when the resolved tasks folder equals the ADR folder, naming the config file, so repositories damaged by earlier versions are noticed without reading git status.
+
+Separability: decisions 1, 2 and 4 are the fix for the reported bug and belong together. Decisions 3 (camelCase for new configs) and 5 (documented default) can be accepted or rejected independently; if 3 is rejected, new configs keep the PascalCase output of today.
 
 Out of scope: a general config-editing command (adr_init stays a one-time setup; adr_set_context stays read-only with respect to the config).
 

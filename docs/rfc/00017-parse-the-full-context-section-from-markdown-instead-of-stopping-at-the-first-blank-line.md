@@ -6,7 +6,7 @@
 
 __Proposed__
 
-Related to [00016.adr_init must not overwrite an existing adr.config.json or set the tasks folder to the ADR folder](.\00016-adr_init-must-not-overwrite-an-existing-adr.config.json-or-set-the-tasks-folder-to-the-adr-folder)
+Related to [00016.adr_init must not overwrite an existing adr.config.json or set the tasks folder to the ADR folder](./00016-adr_init-must-not-overwrite-an-existing-adr.config.json-or-set-the-tasks-folder-to-the-adr-folder.md)
 
 ## Context
 
@@ -26,8 +26,13 @@ Workaround: none without hand-editing the .json, which adr_workflow_guide forbid
 
 1. Read the whole Context section. UpdateFromMarkdown takes every line between '## Context' and the next '## ' header, the same way it already reads Decision and Consequences, trims leading and trailing blank lines, and keeps the inner line breaks and blank lines.
 2. Store one line-ending style. Context in .json is joined with "\n" (not Environment.NewLine), so metadata written on Windows and on Linux/macOS is identical and does not produce diffs or hash mismatches between platforms. adr_new normalizes a supplied Context the same way.
-3. Repair through adr_sync. With the corrected parser, adr_sync (all records) restores the full Context for every record that a previous sync truncated, because the markdown still holds the complete text. No separate migration command is needed; the release note tells users to run it once.
+3. Repair through adr_sync. With the corrected parser, adr_sync run without a record argument (all records; a test confirms this mode exists) restores the full Context for every record that a previous sync truncated, because the markdown still holds the complete text. No separate migration command is needed; the release note tells users to run it once.
 4. Add regression tests for UpdateFromMarkdown: a Context with several paragraphs, a bullet list and a numbered list round-trips from markdown to metadata unchanged; a Context followed directly by '## Decision' stops at that header; Decision and Consequences are unaffected.
+
+5. Do not shrink silently. When adr_sync would replace a stored Context with a value that is more than half shorter, the result reports the record, the old and new length and flags it as a warning instead of a plain "modified", so a parser regression is visible in the tool result.
+6. Accept both line endings on input. The reader accepts CRLF and LF markdown and always produces "\n" in the metadata. Add a test that the same record in CRLF and in LF markdown yields an identical Context.
+7. Verbose list output. adr_list -verbose prints a multi-line Context collapsed to a single line (line breaks replaced by a space) and truncated at a fixed length, so the output stays one entry per line.
+8. Repair of 00016. After the fix lands, run adr_sync once; this repository's 00016 metadata (kept truncated as a reproduction) is restored by it. A task tracks the release note for this one-time resync.
 
 Out of scope: the export body format itself (AdrBodyFormat) and conflict handling for issues already exported with a truncated Context; those follow from ADR 00009/00010 once the local value is correct.
 
@@ -41,7 +46,7 @@ Out of scope: the export body format itself (AdrBodyFormat) and conflict handlin
 *Con's:*
 - The first adr_sync after upgrading rewrites the .json of every record whose Context has more than one paragraph; in adr-cli itself that includes 00016 and any record previously synced or exported.
 - ADRs already exported to GitHub with a truncated Context will show a local/remote content difference on the next adr_export, because the local hash changes. That is the correct outcome, but users will see it as a batch of updates or conflicts.
-- adr_list -verbose prints the Context on one line today; a multi-line Context makes that output longer. The verbose formatter may need to indent or shorten it.
+- The verbose formatter gains collapse/truncate logic (decision 7); the full Context remains available through the .md and adr_find.
 
 
 
