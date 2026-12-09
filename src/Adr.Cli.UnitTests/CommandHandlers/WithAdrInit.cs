@@ -132,4 +132,96 @@ public sealed class WithAdrInit
         Assert.Equal("https://github.com/gjkaal/adr-cli/issues/7", afterSync.SyncLinks[0].ExternalUrl);
         Assert.Equal(SyncState.Synced, afterSync.SyncLinks[0].SyncState);
     }
+
+    private (AdrInit sut, AdrRecordRepository repository, MockFileSystem fileSystem, AdrSettings settings) CreateRealInit()
+    {
+        var fileSystem = new MockFileSystem();
+        fileSystem.Directory.CreateDirectory(@"C:\repo");
+        fileSystem.Directory.SetCurrentDirectory(@"C:\repo");
+        var settings = new AdrSettings(fileSystem);
+        var fileLock = new FileLockService(fileSystem, XUnitLogger.CreateLogger<FileLockService>(testOutputHelper));
+        var repository = new AdrRecordRepository(fileSystem, settings, stdOutMock.Object, fileLock, XUnitLogger.CreateLogger<AdrRecordRepository>(testOutputHelper));
+        var sut = new AdrInit(settings, logger, repository, stdOutMock.Object, procesMock.Object);
+        return (sut, repository, fileSystem, settings);
+    }
+
+
+    /// <summary>
+    /// Remove the Status property from a metadata file, as files written before ADR 00014 look.
+    /// </summary>
+    private static void StripStatus(MockFileSystem fileSystem, string jsonFile)
+    {
+        var text = fileSystem.File.ReadAllText(jsonFile);
+        var stripped = System.Text.RegularExpressions.Regex.Replace(text, @"^\s*""Status""\s*:\s*[^,\r\n]+,\r?\n", string.Empty, System.Text.RegularExpressions.RegexOptions.Multiline, System.TimeSpan.FromSeconds(5));
+        Assert.NotEqual(text, stripped);
+        fileSystem.File.WriteAllText(jsonFile, stripped);
+    }
+    private static string FileFor(AdrSettings settings, int id, string extension)
+        => settings.DocFolderInfo().EnumerateFiles($"{id:D5}-*.{extension}").Single().FullName;
+
+    private static async Task<string> ReadTocAsync(MockFileSystem fileSystem, AdrSettings settings)
+        => await fileSystem.File.ReadAllTextAsync(fileSystem.Path.Combine(settings.DocFolderInfo().Parent!.FullName, "adr-toc.md"));
+
+    [Fact]
+    public async Task GenerateToc_LegacyMetadataWithoutStatus_ShowsTheMarkdownStatus()
+    {
+        var (sut, repository, fileSystem, settings) = CreateRealInit();
+        await repository.WriteRecordAsync(new AdrRecord { Title = "Legacy record without status", Status = AdrStatus.Accepted, Context = "c", TemplateType = TemplateType.Ad });
+        var md = await repository.ReadContentAsync(1);
+        await repository.UpdateContentAsync(new AdrRecord { RecordId = 1 }, md.ReplaceMdContent("Status", ["__Accepted__"]).ToArray());
+
+        StripStatus(fileSystem, FileFor(settings, 1, "json"));
+
+        var result = await sut.GenerateTocAsync();
+
+        Assert.True(result.Success);
+        Assert.Contains("| Accepted |", await ReadTocAsync(fileSystem, settings));
+        Assert.DoesNotContain("| New |", await ReadTocAsync(fileSystem, settings));
+    }
+
+    [Fact]
+    public async Task GenerateToc_MetadataAndMarkdownDisagree_KeepsMetadataAndWarns()
+    {
+        var (sut, repository, fileSystem, settings) = CreateRealInit();
+        await repository.WriteRecordAsync(new AdrRecord { Title = "Record with drifted markdown", Status = AdrStatus.Proposed, Context = "c", TemplateType = TemplateType.Ad });
+        var mdFile = FileFor(settings, 1, "md");
+        fileSystem.File.WriteAllText(mdFile, fileSystem.File.ReadAllText(mdFile).Replace("__Proposed__", "__Accepted__"));
+
+        var result = await sut.GenerateTocAsync();
+
+        Assert.True(result.Success);
+        Assert.Contains("metadata Proposed, markdown Accepted", result.Message);
+        Assert.Contains("| Proposed |", await ReadTocAsync(fileSystem, settings));
+    }
+
+    [Fact]
+    public async Task GenerateToc_MarkdownWithoutMetadata_IsListedFromTheMarkdown()
+    {
+        var (sut, repository, fileSystem, settings) = CreateRealInit();
+        await repository.WriteRecordAsync(new AdrRecord { Title = "Record that loses its json", Status = AdrStatus.Accepted, Context = "c", TemplateType = TemplateType.Ad });
+        fileSystem.File.Delete(FileFor(settings, 1, "json"));
+
+        var result = await sut.GenerateTocAsync();
+
+        Assert.True(result.Success);
+        Assert.Contains("has no metadata file", result.Message);
+        var toc = await ReadTocAsync(fileSystem, settings);
+        Assert.Contains("Record that loses its json", toc);
+        Assert.Contains("| Accepted |", toc);
+    }
+
+    [Fact]
+    public async Task SyncMetadata_LegacyMetadataWithoutStatus_BackfillsTheStatusFromTheMarkdown()
+    {
+        var (sut, repository, fileSystem, settings) = CreateRealInit();
+        await repository.WriteRecordAsync(new AdrRecord { Title = "Legacy record to backfill", Status = AdrStatus.Proposed, Context = "c", TemplateType = TemplateType.Ad });
+        var json = FileFor(settings, 1, "json");
+        StripStatus(fileSystem, json);
+
+        var result = await sut.SyncMetadataAsync(1, 1);
+
+        Assert.True(result.Success);
+        Assert.Contains("is modified", result.Message);
+        Assert.Contains("\"Status\"", await fileSystem.File.ReadAllTextAsync(json));
+    }
 }

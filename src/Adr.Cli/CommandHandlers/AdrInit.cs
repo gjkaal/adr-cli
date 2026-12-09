@@ -6,6 +6,8 @@ using McpCore;
 using Microsoft.Extensions.Logging;
 
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.IO.Abstractions;
 using System.Linq;
 using System.Text;
@@ -231,15 +233,36 @@ public class AdrInit : IAdrInit
 
         // Add table content
         var docFolder = settings.DocFolderInfo();
+        var warnings = new List<string>();
         foreach (var docInfo in docFolder.EnumerateFiles("*.md"))
         {
             var recordIdPart = docInfo.Name.Split('-')[0];
             if (int.TryParse(recordIdPart, out var recordId))
             {
                 var record = await adrRecordRepository.ReadMetadataAsync(recordId);
+                var markdown = await adrRecordRepository.ReadContentAsync(recordId) ?? [];
+                var markdownStatus = markdown.ReadMarkdownStatus();
+
                 if (record == null)
                 {
-                    continue;
+                    // Markdown without metadata: list it from the markdown instead of skipping it.
+                    record = new AdrRecord { FileName = Path.GetFileNameWithoutExtension(docInfo.Name) };
+                    record.UpdateFromMarkdown(recordId, markdown, out _);
+                    record.RecordId = recordId;
+                    warnings.Add($"ADR {recordId:D5} has no metadata file ({docInfo.Name}); listed from the markdown. Run adr_sync to create it.");
+                }
+                else if (!record.HasStatus)
+                {
+                    // Legacy metadata without a status: the markdown is the only correct source.
+                    record.Status = markdownStatus ?? AdrStatus.New;
+                    if (markdownStatus is null)
+                    {
+                        warnings.Add($"ADR {recordId:D5} has no status in its metadata or markdown; shown as {AdrStatus.New}.");
+                    }
+                }
+                else if (markdownStatus is { } documented && documented != record.Status)
+                {
+                    warnings.Add($"ADR {recordId:D5} status differs: metadata {record.Status}, markdown {documented}. The TOC shows the metadata status; run adr_sync to align them.");
                 }
 
                 // adr-toc.md is written next to docFolder's parent (see CreateRootDocumentAsync), so
@@ -252,8 +275,17 @@ public class AdrInit : IAdrInit
 
         var (success, generatedFile) = await adrRecordRepository.CreateRootDocumentAsync("adr-toc.md", toc);
 
-        return success
-            ? Response.Ok($"Generated TOC in {generatedFile}.")
-            : Response.Fail($"Generating TOC in {generatedFile} is not completed.");
+        if (!success)
+        {
+            return Response.Fail($"Generating TOC in {generatedFile} is not completed.");
+        }
+
+        var message = $"Generated TOC in {generatedFile}.";
+        if (warnings.Count > 0)
+        {
+            message += Environment.NewLine + "Warnings:" + Environment.NewLine
+                + string.Join(Environment.NewLine, warnings.Select(w => "- " + w));
+        }
+        return Response.Ok(message);
     }
 }

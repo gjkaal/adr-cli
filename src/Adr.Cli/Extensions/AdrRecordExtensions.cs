@@ -339,6 +339,35 @@ public static class AdrRecordExtensions
     }
 
     /// <summary>
+    /// Read the status token ("__Accepted__") from the '## Status' section of the markdown.
+    /// </summary>
+    /// <returns>
+    /// The status, or null if the section is missing, has no token, or the token is not an
+    /// <see cref="AdrStatus" /> (<see cref="AdrStatus.None" /> is not a real status either).
+    /// </returns>
+    public static AdrStatus? ReadMarkdownStatus(this string[] lines)
+    {
+        if (!lines.TryFindMdElement("status", out var statusText))
+        {
+            return null;
+        }
+
+        var statusLine = string.Empty;
+        foreach (var s in statusText)
+        {
+            var line = s.Trim();
+            if (line.StartsWith("__") && line.EndsWith("__") && line.Length > 4)
+            {
+                statusLine = line[2..^2];
+            }
+        }
+
+        return Enum.TryParse<AdrStatus>(statusLine, out var status) && status != AdrStatus.None
+            ? status
+            : null;
+    }
+
+    /// <summary>
     /// Update the <see cref="AdrRecord" /> data using the markdown text content. The RecordId and
     /// Date in the <see cref="AdrRecord" /> are not modified.
     /// </summary>
@@ -380,24 +409,13 @@ public static class AdrRecordExtensions
             record.Title = title;
         }
 
-        if (lines.TryFindMdElement("status", out var statusText))
+        var markdownStatus = lines.ReadMarkdownStatus();
+        // A record without a stored status (legacy metadata) is also modified when the markdown
+        // status equals the New default, so the backfill is persisted - see RFC 00015.
+        if (markdownStatus is { } adrStatus && (record.Status != adrStatus || !record.HasStatus))
         {
-            var statusLine = string.Empty;
-            foreach (var s in statusText)
-            {
-                var line = s.Trim();
-                if (line.StartsWith("__") && line.EndsWith("__"))
-                {
-                    statusLine = s[2..^2];
-                }
-            }
-            if (!string.IsNullOrEmpty(statusLine)
-                && Enum.TryParse<AdrStatus>(statusLine, out var adrStatus)
-                && record.Status != adrStatus)
-            {
-                metadataMmodified = true;
-                record.Status = adrStatus;
-            }
+            metadataMmodified = true;
+            record.Status = adrStatus;
         }
 
         if (lines.TryFindMdElement("Context", out var context))

@@ -25,7 +25,25 @@ public class AdrStatusUpdate
 
 public class AdrRecord : AdrRecordBase, ICloneable
 {
-    public AdrStatus Status { get; set; } = AdrStatus.New;
+    private AdrStatus? status;
+
+    /// <summary>
+    /// The current status. A record that never had a status assigned reads as <see cref="AdrStatus.New" />;
+    /// use <see cref="HasStatus" /> to tell that apart from a status that was really stored.
+    /// </summary>
+    public AdrStatus Status
+    {
+        get => status ?? AdrStatus.New;
+        set => status = value;
+    }
+
+    /// <summary>
+    /// False for a record whose metadata (.json) has no Status, or <see cref="AdrStatus.None" />: legacy
+    /// files written before ADR 00014 lost the property when the status was New. The markdown is then
+    /// the only reliable status source - see RFC 00015.
+    /// </summary>
+    [JsonIgnore]
+    public bool HasStatus => status is not null and not AdrStatus.None;
 
     /// <summary>
     /// History of status transitions, appended to by adr_update_status. Not carried over by Clone()
