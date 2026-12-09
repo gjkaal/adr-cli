@@ -1,0 +1,19 @@
+{
+  "Status": "Proposed",
+  "Logs": [
+    {
+      "DateTime": "2026-10-15T08:58:35.987864Z",
+      "Status": "Proposed",
+      "Justification": "Bug report with proposed fix, reproduced 2026-10-15 in n2-terminal (adr_init on a scaffolded repository)."
+    }
+  ],
+  "TemplateType": "Ad",
+  "Context": "Bug, reproduced 2026-10-15 in C:\\git\\n2-terminal (n2adr MCP, adr_init called without arguments). The repository had a scaffolded adr.config.json (\u0022Tasks\u0022: \u0022docs\\\\tasks\u0022, lowercase \u0022ai\u0022 section with provider/endpoint/deploymentName) and a docs/adr folder containing only Initialized.txt. adr_init created ADR 00001 as expected, but also rewrote adr.config.json: - \u0022Tasks\u0022 changed from \u0022docs\\\\tasks\u0022 to \u0022docs\\\\adr\u0022. - All keys were re-cased to PascalCase (\u0022ai\u0022 -\u003E \u0022Ai\u0022, \u0022provider\u0022 -\u003E \u0022Provider\u0022, ...). - An empty \u0022ApiKeyName\u0022: \u0022\u0022 was added to the ai section. The tool result only said \u0022Initialization complete, initial ADR is created in ...\u0022, so the config change was visible only in git status. Left unnoticed, every task created afterwards lands in docs\\adr next to the ADRs, mixing two record types in one folder.",
+  "References": {},
+  "RelatedTasks": {},
+  "SyncLinks": [],
+  "DateTime": "2026-10-15T00:00:00+02:00",
+  "FileName": "00016-adr_init-must-not-overwrite-an-existing-adr.config.json-or-set-the-tasks-folder-to-the-adr-folder",
+  "RecordId": 16,
+  "Title": "adr_init must not overwrite an existing adr.config.json or set the tasks folder to the ADR folder"
+}

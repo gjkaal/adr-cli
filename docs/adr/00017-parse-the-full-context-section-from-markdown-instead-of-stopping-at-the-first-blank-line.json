@@ -1,0 +1,21 @@
+{
+  "Status": "Proposed",
+  "Logs": [
+    {
+      "DateTime": "2026-10-15T09:00:39.8243502Z",
+      "Status": "Proposed",
+      "Justification": "Bug report with proposed fix, reproduced 2026-10-15 in adr-cli (adr_sync on ADR 00016)."
+    }
+  ],
+  "TemplateType": "Ad",
+  "Context": "Bug, reproduced 2026-10-15 in C:\\git\\adr-cli while writing ADR 00016. ADR 00016 was created with adr_new and a multi-paragraph Context (an intro, a bullet list, a numbered list of causes and a workaround paragraph); its .json held the full Context. After one sentence was added to the markdown Context by hand, adr_sync (record: 16), as prescribed by adr_workflow_guide item 2, reported \u0022Metadatafile ... is modified\u0022 and left a .json Context of 814 characters: only the first paragraph, with the bullet lines joined into one line. The markdown is intact; the metadata lost everything after the first blank line, including the sentence the sync was meant to pick up.\n\nCause, verified in source:\n1. AdrRecordExtensions.UpdateFromMarkdown (AdrRecordExtensions.cs lines 403-422) reads the Context section line by line and breaks on the first empty line, then joins the remaining lines with a single space. Decision and Consequences in the same method are read in full (string.Join(Environment.NewLine, ...)), so Context is the only section treated as a single paragraph.\n2. adr_sync persists the truncated value and reports it as a normal modification, so the caller has no reason to check the .json.\n3. The same parser is used on other paths:\n   - AdrGitHubSync.LoadFullAdrAsync (AdrGitHubSync.cs line 383) overwrites the full .json Context with the truncated one before export, so GitHubProjectsAdrSyncProvider builds issue bodies (line 80) and compares local content hashes (line 181) from the first paragraph only. adr_find through that path (line 340) also only searches the first paragraph.\n   - AdrLink rebuilds metadata from markdown when a record has no .json (lines 106, 112, 170) and stores the truncated Context.\n4. The .json Context format depends on which tool last wrote it: adr_new stores the text as supplied (newlines kept), adr_sync stores a flattened single paragraph. adr_list -verbose and adr_find, which read the .json, show different text for equivalent records.\n\nWorkaround: none without hand-editing the .json, which adr_workflow_guide forbids. ADR 00016 is left with a truncated .json Context in this repository as a reproduction.",
+  "References": {
+    "16": "Related to"
+  },
+  "RelatedTasks": {},
+  "SyncLinks": [],
+  "DateTime": "2026-10-15T00:00:00+02:00",
+  "FileName": "00017-parse-the-full-context-section-from-markdown-instead-of-stopping-at-the-first-blank-line",
+  "RecordId": 17,
+  "Title": "Parse the full Context section from markdown instead of stopping at the first blank line"
+}

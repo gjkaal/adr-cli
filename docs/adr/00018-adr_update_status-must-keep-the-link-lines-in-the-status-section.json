@@ -1,0 +1,23 @@
+{
+  "Status": "Proposed",
+  "Logs": [
+    {
+      "DateTime": "2026-10-15T12:55:19.3636985Z",
+      "Status": "Proposed",
+      "Justification": "Bug verified in source on 2026-10-15 (AdrNew.UpdateStatusAsync -\u003E ReplaceMdContent drops link lines under Status)."
+    }
+  ],
+  "TemplateType": "Ad",
+  "Context": "Bug, found in C:\\git\\n2-terminal (handover 2026-10-15) and verified in source on 2026-10-15. adr_link records a relationship in the source ADR\u0027s metadata (References) and as a line under its \u0027## Status\u0027 section (\u0022Amends [00005...]\u0022), per ADR 00003. adr_update_status (ADR 00014) changes the status and rewrites the \u0027## Status\u0027 section. After adr_update_status on an ADR that has links, the markdown Status section holds only the status token; the link lines are gone, while References in the .json still lists them. In n2-terminal this was worked around by always setting the status before adding links (ADRs 00016-00028).\n\nCause, verified in source:\n1. AdrNew.UpdateStatusAsync (src/Adr.Cli/CommandHandlers/AdrNew.cs line 232) calls content.ReplaceMdContent(\u0022Status\u0022, [$\u0022__{status}__\u0022]).\n2. ReplaceMdContent (src/Adr.Cli/Extensions/AdrRecordExtensions.cs lines 236-278) drops every line between the \u0027## Status\u0027 marker and the next \u0027## \u0027 header and writes only the new content. The link lines that AdrLink writes there with AddTextAtMdElement(\u0022Status\u0022, linkText) (src/Adr.Cli/CommandHandlers/AdrLink.cs line 123) are part of that block, so they are removed.\n3. Metadata and markdown then disagree, which ADR 00003 (\u0022link/rlink update both files in the same operation\u0022) and ADR 00014 (\u0022keep markdown/metadata in agreement\u0022) are meant to prevent. A later adr_link to the same target appends to References and writes a fresh line, so the loss is silent until someone reads the markdown.\n4. The copy/revision path in AdrRecordRepository (src/Adr.Cli/AdrRecordRepository.cs line 88) uses the same replace on the copied content. There dropping the source\u0027s links is arguably intended, because the new record gets its own Supersedes or Copied from link afterwards, but it is not stated anywhere.\n5. The status log is not written to the markdown either; only the current status token is.\n\nWorkaround: set the status before adding links, or re-run adr_link for every reference after each status change (the remark is de-duplicated in metadata, and the markdown line is re-added).",
+  "References": {
+    "14": "Amends",
+    "3": "Related to",
+    "17": "Related to"
+  },
+  "RelatedTasks": {},
+  "SyncLinks": [],
+  "DateTime": "2026-10-15T00:00:00+02:00",
+  "FileName": "00018-adr_update_status-must-keep-the-link-lines-in-the-status-section",
+  "RecordId": 18,
+  "Title": "adr_update_status must keep the link lines in the Status section"
+}
