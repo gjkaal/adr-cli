@@ -526,7 +526,7 @@ namespace Adr.Cli
                     Ai = ToAiConfigSection(AiSettings),
                     Sync = ToSyncConfigSection(SyncSettings)
                 };
-                JsonSerializer.Serialize(stream, value, typeof(AdrSettingsFile), jsonOptions);
+                JsonSerializer.Serialize(stream, value, typeof(AdrSettingsFile), writeJsonOptions);
             }
             return this;
         }
@@ -543,10 +543,10 @@ namespace Adr.Cli
 
         private class AiConfigSection
         {
-            public string Provider { get; set; } = string.Empty;
-            public string Endpoint { get; set; } = string.Empty;
-            public string DeploymentName { get; set; } = string.Empty;
-            public string ApiKeyName { get; set; } = string.Empty;
+            public string? Provider { get; set; }
+            public string? Endpoint { get; set; }
+            public string? DeploymentName { get; set; }
+            public string? ApiKeyName { get; set; }
         }
 
         private class SyncConfigSection
@@ -565,10 +565,10 @@ namespace Adr.Cli
 
             return new AiProviderSettings
             {
-                Provider = section.Provider,
-                Endpoint = section.Endpoint,
-                DeploymentName = section.DeploymentName,
-                ApiKeyName = section.ApiKeyName
+                Provider = section.Provider ?? string.Empty,
+                Endpoint = section.Endpoint ?? string.Empty,
+                DeploymentName = section.DeploymentName ?? string.Empty,
+                ApiKeyName = section.ApiKeyName ?? string.Empty
             };
         }
 
@@ -597,11 +597,13 @@ namespace Adr.Cli
             return new AiConfigSection
             {
                 Provider = settings.Provider,
-                Endpoint = settings.Endpoint,
-                DeploymentName = settings.DeploymentName,
-                ApiKeyName = settings.ApiKeyName
+                Endpoint = NullIfEmpty(settings.Endpoint),
+                DeploymentName = NullIfEmpty(settings.DeploymentName),
+                ApiKeyName = NullIfEmpty(settings.ApiKeyName)
             };
         }
+
+        private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
         private static SyncConfigSection? ToSyncConfigSection(TaskSyncProviderSettings settings)
         {
@@ -617,6 +619,17 @@ namespace Adr.Cli
                 Settings = settings.Settings
             };
         }
+
+        // New configs are written in the documented camelCase shape; reading stays case-insensitive.
+        private readonly JsonSerializerOptions writeJsonOptions = new()
+        {
+            WriteIndented = true,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault,
+            Converters = {
+               new JsonStringEnumConverter()
+            }
+        };
 
         private readonly JsonSerializerOptions jsonOptions = new()
         {

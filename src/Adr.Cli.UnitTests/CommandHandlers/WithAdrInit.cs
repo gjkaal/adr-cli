@@ -133,11 +133,15 @@ public sealed class WithAdrInit
         Assert.Equal(SyncState.Synced, afterSync.SyncLinks[0].SyncState);
     }
 
-    private (AdrInit sut, AdrRecordRepository repository, MockFileSystem fileSystem, AdrSettings settings) CreateRealInit()
+    private (AdrInit sut, AdrRecordRepository repository, MockFileSystem fileSystem, AdrSettings settings) CreateRealInit(string? configJson = null)
     {
         var fileSystem = new MockFileSystem();
         fileSystem.Directory.CreateDirectory(@"C:\repo");
         fileSystem.Directory.SetCurrentDirectory(@"C:\repo");
+        if (configJson != null)
+        {
+            fileSystem.File.WriteAllText(@"C:\repo\adr.config.json", configJson);
+        }
         var settings = new AdrSettings(fileSystem);
         var fileLock = new FileLockService(fileSystem, XUnitLogger.CreateLogger<FileLockService>(testOutputHelper));
         var repository = new AdrRecordRepository(fileSystem, settings, stdOutMock.Object, fileLock, XUnitLogger.CreateLogger<AdrRecordRepository>(testOutputHelper));
@@ -223,5 +227,96 @@ public sealed class WithAdrInit
         Assert.True(result.Success);
         Assert.Contains("is modified", result.Message);
         Assert.Contains("\"Status\"", await fileSystem.File.ReadAllTextAsync(json));
+    }
+
+    private const string ScaffoldedConfig = """
+        {
+          "path": "docs\\adr",
+          "tasks": "docs\\tasks",
+          "ai": { "provider": "AzureFoundry", "endpoint": "https://example.test/", "deploymentName": "d" }
+        }
+        """;
+
+    [Fact]
+    public async Task Init_WithExistingConfig_KeepsTheConfigAndTheTasksFolder()
+    {
+        var (sut, _, fileSystem, settings) = CreateRealInit(ScaffoldedConfig);
+
+        var result = await sut.InitializeAsync();
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(ScaffoldedConfig, fileSystem.File.ReadAllText(@"C:\repo\adr.config.json"));
+        Assert.Equal(@"docs\tasks", settings.TasksFolder);
+        Assert.Contains("unchanged", result.Message);
+        Assert.Contains(@"tasks=docs\tasks", result.Message);
+        Assert.Single(settings.DocFolderInfo().EnumerateFiles("*.md"));
+    }
+
+    [Fact]
+    public async Task Init_WithExistingConfigAndADocsFolderThatOnlyHoldsTheMarker_StillCreatesAdr1()
+    {
+        var (sut, _, fileSystem, settings) = CreateRealInit(ScaffoldedConfig);
+        fileSystem.AddFile(@"C:\repo\docs\adr\Initialized.txt", new MockFileData("marker"));
+
+        var result = await sut.InitializeAsync();
+
+        Assert.True(result.Success, result.Message);
+        Assert.Contains("initial ADR is created", result.Message);
+        Assert.Single(settings.DocFolderInfo().EnumerateFiles("*.md"));
+    }
+
+    [Fact]
+    public async Task Init_WithExistingConfigAndConflictingArguments_FailsAndChangesNothing()
+    {
+        var (sut, _, fileSystem, settings) = CreateRealInit(ScaffoldedConfig);
+
+        var result = await sut.InitializeAsync(adrRootPath: @"other\adr", projectRootPath: "docs/tasks");
+
+        Assert.False(result.Success);
+        Assert.Contains(@"adrRoot 'other\adr' vs config 'docs\adr'", result.Message);
+        Assert.DoesNotContain("prjRoot", result.Message);
+        Assert.Equal(ScaffoldedConfig, fileSystem.File.ReadAllText(@"C:\repo\adr.config.json"));
+        Assert.False(settings.DocFolderInfo().Exists && settings.DocFolderInfo().EnumerateFiles("*.md").Any());
+    }
+
+    [Fact]
+    public async Task Init_WithoutConfigAndWithProjectRoot_UsesItAndWritesTheDocumentedShape()
+    {
+        var (sut, _, fileSystem, settings) = CreateRealInit();
+
+        var result = await sut.InitializeAsync(projectRootPath: @"docs\planning");
+
+        Assert.True(result.Success, result.Message);
+        Assert.Contains("created", result.Message);
+        Assert.Equal(@"docs\planning", settings.TasksFolder);
+        var written = fileSystem.File.ReadAllText(@"C:\repo\adr.config.json");
+        Assert.Contains("\"path\"", written);
+        Assert.Contains("\"tasks\": \"docs\\\\planning\"", written);
+        Assert.DoesNotContain("\"Path\"", written);
+        Assert.DoesNotContain("apiKeyName", written);
+    }
+
+    [Fact]
+    public async Task Init_WithoutConfigAndWithoutArguments_UsesTheDefaultTasksFolder_NotTheAdrFolder()
+    {
+        var (sut, _, _, settings) = CreateRealInit();
+
+        var result = await sut.InitializeAsync();
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(@"docs\tasks", settings.TasksFolder);
+        Assert.NotEqual(settings.DocFolder, settings.TasksFolder);
+        Assert.DoesNotContain("Warning", result.Message);
+    }
+
+    [Fact]
+    public async Task Init_WhenTheTasksFolderEqualsTheAdrFolder_Warns()
+    {
+        var (sut, _, _, _) = CreateRealInit("{ \"path\": \"docs\\\\adr\", \"tasks\": \"docs\\\\adr\" }");
+
+        var result = await sut.InitializeAsync();
+
+        Assert.True(result.Success, result.Message);
+        Assert.Contains("Warning: the tasks folder equals the ADR folder", result.Message);
     }
 }

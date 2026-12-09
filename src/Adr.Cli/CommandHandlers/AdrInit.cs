@@ -82,20 +82,50 @@ public class AdrInit : IAdrInit
     /// </returns>
     public async Task<Response> InitializeAsync(string adrRootPath = "", string templateRootPath = "", string projectRootPath = "")
     {
-        adrRootPath = GetPathWithDefault(adrRootPath, settings.DocFolder ?? settings.DefaultDocFolder);
-        projectRootPath = GetPathWithDefault(adrRootPath, settings.TasksFolder ?? settings.DefaultTasksFolder);
-        templateRootPath = GetPathWithDefault(templateRootPath, settings.TemplateFolder ?? settings.DefaultTemplates);
+        var configFile = settings.CurrentContext?.ConfigFilePath;
+        var configExists = !string.IsNullOrWhiteSpace(configFile);
 
-        settings.DocFolder = adrRootPath;
-        settings.TasksFolder = projectRootPath;
-        settings.TemplateFolder = templateRootPath;
+        var effectiveAdrRoot = GetPathWithDefault(adrRootPath, settings.DocFolder ?? settings.DefaultDocFolder);
+        var effectiveTemplateRoot = GetPathWithDefault(templateRootPath, settings.TemplateFolder ?? settings.DefaultTemplates);
+        var effectiveProjectRoot = GetPathWithDefault(projectRootPath, settings.TasksFolder ?? settings.DefaultTasksFolder);
+
+        if (configExists)
+        {
+            // An existing config is never rewritten. Explicit arguments may only repeat what it says.
+            var conflicts = new List<string>();
+            AddConflict(conflicts, "adrRoot", adrRootPath, settings.DocFolder);
+            AddConflict(conflicts, "tmpRoot", templateRootPath, settings.TemplateFolder);
+            AddConflict(conflicts, "prjRoot", projectRootPath, settings.TasksFolder);
+            if (conflicts.Count > 0)
+            {
+                return Response.Fail(
+                    $"adr_init arguments conflict with the existing {configFile}; nothing was changed. " +
+                    string.Join("; ", conflicts) +
+                    ". Edit adr.config.json to change folders, or call adr_init without those arguments.");
+            }
+        }
+
+        settings.DocFolder = effectiveAdrRoot;
+        settings.TasksFolder = effectiveProjectRoot;
+        settings.TemplateFolder = effectiveTemplateRoot;
+
+        var configLabel = configExists
+            ? $"config {configFile} unchanged"
+            : $"config {Path.Combine(settings.CurrentPath ?? string.Empty, "adr.config.json")} created";
+        var folders = $"adr={effectiveAdrRoot}, templates={effectiveTemplateRoot}, tasks={effectiveProjectRoot}";
+        var warning = SameFolder(effectiveAdrRoot, effectiveProjectRoot)
+            ? $" Warning: the tasks folder equals the ADR folder; set \"Tasks\" in {configFile ?? "adr.config.json"} to a separate folder."
+            : string.Empty;
 
         if (settings.RepositoryInitialized())
         {
-            return Response.Ok($"Initialization is already done for {adrRootPath}.");
+            return Response.Ok($"Initialization is already done for {effectiveAdrRoot} ({configLabel}; {folders}).{warning}");
         }
 
-        settings.Write();
+        if (!configExists)
+        {
+            settings.Write();
+        }
 
         var aiConfigured = !string.IsNullOrWhiteSpace(settings.AiSettings.Provider);
         var record = new AdrRecord
@@ -110,7 +140,21 @@ public class AdrInit : IAdrInit
         await adrRecordRepository.WriteRecordAsync(record);
         record.LaunchEditor(settings, processHelper);
 
-        return Response.Ok($"Initialization complete, initial ADR is created in {settings.DocFolderInfo().FullName}.");
+        return Response.Ok($"Initialization complete, initial ADR is created in {settings.DocFolderInfo().FullName} ({configLabel}; {folders}).{warning}");
+    }
+
+    private static string NormalizeFolder(string? folder)
+        => (folder ?? string.Empty).Replace('/', '\\').Trim('\\');
+
+    private static bool SameFolder(string? a, string? b)
+        => string.Equals(NormalizeFolder(a), NormalizeFolder(b), StringComparison.OrdinalIgnoreCase);
+
+    private static void AddConflict(List<string> conflicts, string key, string? argument, string? configured)
+    {
+        if (!string.IsNullOrWhiteSpace(argument) && !SameFolder(argument, configured))
+        {
+            conflicts.Add($"{key} '{argument}' vs config '{configured}'");
+        }
     }
 
     private static string GetPathWithDefault(string? folder, string defaultPath)

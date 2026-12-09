@@ -1,3 +1,4 @@
+using System;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -44,9 +45,17 @@ public class AdrContext : IAdrContext
         var configLabel = context.ConfigFilePath ?? "(none found - using built-in defaults)";
         var aiLabel = context.AiConfigured ? $"connected ({context.AiProvider})" : "not connected";
         var syncLabel = context.SyncConfigured ? $"connected ({context.SyncProvider})" : "not connected";
+        var warning = string.Equals(NormalizeFolder(context.DocFolder), NormalizeFolder(context.TasksFolder), StringComparison.OrdinalIgnoreCase)
+            ? $" Warning: the tasks folder equals the ADR folder; set \"Tasks\" in {configLabel} to a separate folder."
+            : string.Empty;
         return Response.Ok(
             $"{verb}: project=\"{context.ProjectName}\", config={configLabel}, " +
-            $"docs={context.DocFolder}, tasks={context.TasksFolder}, ai={aiLabel}, sync={syncLabel}.");
+            $"docs={context.DocFolder}, tasks={context.TasksFolder}, ai={aiLabel}, sync={syncLabel}.{warning}");
+    }
+
+    private static string NormalizeFolder(string? folder)
+    {
+        return (folder ?? string.Empty).Replace('/', '\\').Trim('\\');
     }
 
     private static string FormatCandidates(AdrContextInfo context)

@@ -102,7 +102,7 @@ public class AdrMcpServer : McpServer
                     {
                         ["adrRoot"] = new() { Type = "string", Description = "Subfolder name (relative to the current directory) to store ADR files in. Optional, defaults to 'docs\\adr'. Not an absolute path - it always nests under the current directory." },
                         ["tmpRoot"] = new() { Type = "string", Description = "Subfolder name (relative to the current directory) to store markdown templates in. Optional, defaults to 'docs\\adr-templates'." },
-                        ["prjRoot"] = new() { Type = "string", Description = "Subfolder name (relative to the current directory) to store task/planning files in. Optional, defaults to 'docs\\planning'." }
+                        ["prjRoot"] = new() { Type = "string", Description = "Subfolder name (relative to the current directory) to store task/planning files in. Optional, defaults to 'docs\\tasks'." }
                     },
                     Required = Array.Empty<string>()
                 }

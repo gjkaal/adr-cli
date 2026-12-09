@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is adr-cli, a .NET 9.0 command-line tool for managing Architecture Decision Records (ADRs) and project planning tasks. The tool helps create, manage, and maintain structured documentation with dual markdown/JSON storage. It supports the Model Context Protocol (MCP) for integration with AI tools like Claude.
+This is adr-cli, a .NET 10 command-line tool for managing Architecture Decision Records (ADRs) and project planning tasks. The tool helps create, manage, and maintain structured documentation with dual markdown/JSON storage. It supports the Model Context Protocol (MCP) for integration with AI tools like Claude.
 
 ## Build and Development Commands
 
@@ -86,14 +86,14 @@ The codebase supports two types of records, both extending `AdrRecordBase`:
   - `GetLayoutAsync` - Generates markdown from templates
 
 **AdrTasksRepository.cs** (extends DocumentBasedRepository):
-- Default path: `\docs\planning`
+- Default path: `\docs\tasks`
 - Similar pattern for task management
 
 ### Configuration Management
 
 **AdrSettings.cs** (implements IAdrSettings):
 - Searches for `adr.config.json` by walking up directory tree
-- Default paths: `\docs\adr`, `\docs\adr-templates`, `\docs\planning`
+- Default paths: `\docs\adr`, `\docs\adr-templates`, `\docs\tasks`
 - Lazy folder creation on access
 - File numbering system for sequential IDs
 - Configuration format:

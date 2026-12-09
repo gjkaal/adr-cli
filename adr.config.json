@@ -1,7 +1,7 @@
 {
   "Path": "docs\\adr",
   "Templates": "docs\\adr-templates",
-  "Tasks": "",
+  "Tasks": "docs\\planning",
   "ProjectName": "",
   "ai": {
     "provider": "AzureFoundry",

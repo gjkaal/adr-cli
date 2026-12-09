@@ -126,7 +126,7 @@ drafting and GitHub sync both configured looks like this:
   to `\docs\adr`.
 - **templates** - folder for markdown templates, created on first use if it doesn't exist yet.
   Defaults to `\docs\adr-templates`.
-- **tasks** - folder for task planning markdown/json files. Defaults to `\docs\planning`.
+- **tasks** - folder for task planning markdown/json files. Defaults to `\docs\tasks`.
 - **projectName** - free-text name shown in `adr-cli context` and in generated table-of-contents
   files. Defaults to `"ADR Documentation"` if left empty.
 - **ai** - optional AI provider configuration for drafting ADR/task content (`adr new --ai`,
