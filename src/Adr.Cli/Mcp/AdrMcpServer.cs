@@ -402,7 +402,7 @@ public class AdrMcpServer : McpServer
             new McpTool
             {
                 Name = "task_generate_toc",
-                Description = "Regenerate tasks-toc.md (the open-tasks table of contents) in the parent folder of the configured tasks folder (e.g. docs/tasks-toc.md when tasks live in docs/planning). Lists only tasks that are not Completed, Abandoned, or None - closed-out tasks are intentionally left off. Overwrites the existing file; run this after adding, linking, or updating the status of tasks to keep it current.",
+                Description = "Regenerate tasks-toc.md (the open-tasks table of contents) in the parent folder of the configured tasks folder (e.g. docs/tasks-toc.md when tasks live in docs/tasks). Lists only tasks that are not Completed, Abandoned, or None - closed-out tasks are intentionally left off. Overwrites the existing file; run this after adding, linking, or updating the status of tasks to keep it current.",
                 InputSchema = new McpInputSchema
                 {
                     Type = "object",

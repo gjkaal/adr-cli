@@ -202,7 +202,7 @@ public abstract class DocumentBasedRepository
                 return -1;
             }
 
-            // Written next to the record itself (docs/adr/*.bak, docs/planning/*.bak), not wherever
+            // Written next to the record itself (docs/adr/*.bak, docs/tasks/*.bak), not wherever
             // the process's current working directory happens to be. FileInfo.CopyTo(destFileName,
             // overwrite) resolves a directory-less destFileName against the CWD, not the source
             // file's folder - passing a bare file name here used to scatter backups at the repo

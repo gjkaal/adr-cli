@@ -207,7 +207,7 @@ __Options__
 ### Update Decision/Consequences
 
 `update-content`, `update-status`, and `task-update` each briefly write a `.bak` copy of the
-markdown file next to the record (`docs/adr/*.bak` or `docs/planning/*.bak`) while applying the
+markdown file next to the record (`docs/adr/*.bak` or `docs/tasks/*.bak`) while applying the
 change, and delete it again once the write succeeds. Add `*.bak` to your `.gitignore` so a write
 that's interrupted mid-way never leaves one committed by accident.
 
