@@ -1,7 +1,8 @@
 {
   "Status": "Final",
+  "Logs": [],
   "TemplateType": "Ad",
-  "Context": "ADR 00008 established \u0060task-export\u0060/\u0060task-import\u0060 as one-directional, non-merging operations: export always overwrites the external item\u0027s title/description/details from local, and import only ever pulls status, never content - \u0022changes made externally to titles, descriptions, or other unsupported fields are not imported and may be overwritten by a later export.\u0022 That protected against accidental overwrites by simply never attempting the risky direction.",
+  "Context": "ADR 00008 established \u0060task-export\u0060/\u0060task-import\u0060 as one-directional, non-merging operations: export always overwrites the external item\u0027s title/description/details from local, and import only ever pulls status, never content - \u0022changes made externally to titles, descriptions, or other unsupported fields are not imported and may be overwritten by a later export.\u0022 That protected against accidental overwrites by simply never attempting the risky direction.\n\nIn practice this is too conservative. External content edits (a description tweaked directly on the GitHub Projects board) are common and legitimate, and a blind local-wins export silently discards them. At the same time, a truly bidirectional merge (as rejected in ADR 00008) is still not wanted - there is no general reconciliation engine, and a genuine conflict must never be resolved by guessing.\n\nSeparately, tasks are not the only way items end up on a project board: a teammate may add a task directly on GitHub (as a Draft Issue or, once promoted, a real repository Issue) without ever going through \u0060task-export\u0060. Those items had no path into this repository at all under ADR 00008\u0027s design.",
   "References": {
     "8": "Extends and partially supersedes ADR 00008\u0027s content-import restriction"
   },
