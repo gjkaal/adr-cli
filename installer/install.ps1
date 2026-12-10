@@ -3,8 +3,9 @@
   Installs n2adr with winget into C:\Tools\Kaalenco\n2adr (adds that folder to the PATH).
 
 .PARAMETER Manifest
-  Install from a local manifest folder (e.g. installer\dist\manifests) instead of the winget source.
-  A local manifest needs 'winget settings --enable LocalManifestFiles' (run once, as administrator),
+  Manifest folder to install from. Default: the 'manifests' folder next to this script (the released
+  version); if that folder is missing, the winget source is used. Use installer\dist\manifests for a
+  fresh local build. A local manifest needs 'winget settings --enable LocalManifestFiles' (run once, as administrator),
   and the release asset the manifest points at must already be uploaded.
 
 .PARAMETER Location
@@ -22,6 +23,10 @@ if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw 'winget was
 
 New-Item -ItemType Directory -Force $Location | Out-Null
 $common = @('--location', $Location, '--accept-package-agreements', '--accept-source-agreements')
+if (-not $Manifest) {
+    $released = Join-Path $PSScriptRoot 'manifests'
+    if (Test-Path $released) { $Manifest = $released }
+}
 if ($Manifest) {
     winget install --manifest $Manifest @common
 } else {

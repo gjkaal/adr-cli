@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: Kaalenco.n2adr
+PackageVersion: 1.0.0.10
+PackageLocale: en-US
+Publisher: Kaalenco
+PackageName: n2adr
+PackageUrl: https://github.com/gjkaal/adr-cli
+License: MIT
+LicenseUrl: https://github.com/gjkaal/adr-cli/blob/trunk/LICENSE
+ShortDescription: Command-line tool and MCP server for Architecture Decision Records and project tasks.
+Tags:
+- adr
+- architecture
+- mcp
+- cli
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0
