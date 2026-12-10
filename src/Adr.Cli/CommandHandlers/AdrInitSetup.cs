@@ -52,8 +52,10 @@ public static class CommandHandlerSetup
 
         cmd.SetAction(async (ParseResult ctx) =>
         {
-            var startAtValue = ctx.GetValue(startAt) ?? "-1";
-            var recordValue = ctx.GetValue(record) ?? "-1";
+            // Omitted options default to "sync every record": start at 1, no single-record filter (0).
+            // A value that is present but not a number stays invalid (-1) so the handler rejects it.
+            var startAtValue = ctx.GetValue(startAt);
+            var recordValue = ctx.GetValue(record);
 
             var startAtid = 1;
             var recordId = 0;
