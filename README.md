@@ -53,3 +53,15 @@ adr-cli mcp                     # run as an MCP server over stdin/stdout
 ## Change log
 
 See [CHANGELOG.md](CHANGELOG.md) for the full history. Current version: **1.0.0.10**.
+
+## Installing with winget
+
+`installer\build-release.ps1` publishes a single-file, self-contained `n2adr.exe` and generates the winget manifests in `installer\dist`. Upload the exe as the asset of the matching GitHub release, then install it with `installer\install.ps1`, which runs `winget install` into `C:\Tools\Kaalenco\n2adr` and puts that folder on the PATH:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\build-release.ps1
+gh release create v1.0.0.10 installer\dist\n2adr.exe --title "n2adr 1.0.0.10"
+powershell -ExecutionPolicy Bypass -File installer\install.ps1 -Manifest installer\dist\manifests
+```
+
+Installing from a local manifest needs `winget settings --enable LocalManifestFiles` once, from an elevated prompt. To install from the public winget source (`winget install Kaalenco.n2adr --location C:\Tools\Kaalenco\n2adr`), submit the generated manifests to [winget-pkgs](https://github.com/microsoft/winget-pkgs).
